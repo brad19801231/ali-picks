@@ -42,6 +42,7 @@ function parse(html) {
   title = String(title).replace(/\s*[-|]\s*AliExpress.*$/i, '').trim();
   let image = meta(html, 'og:image') || meta(html, 'twitter:image') || ld.image || '';
   if (!image) { const m = html.match(/https?:\\?\/\\?\/(?:[^"'\s\\]|\\\/)*alicdn\.com(?:[^"'\s\\]|\\\/)*\.(?:jpg|jpeg|png|webp)/i); if (m) image = m[0].replace(/\\\//g, '/'); }
+  if (!image) { const m = html.match(/"imagePathList"\s*:\s*\[\s*"([^"]+)"/); if (m) image = m[1].replace(/\\\//g, '/'); }
   image = String(image);
   if (image.startsWith('//')) image = 'https:' + image;
   if (image.startsWith('http://')) image = 'https://' + image.slice(7);
@@ -49,7 +50,7 @@ function parse(html) {
   let price = meta(html, 'product:price:amount');
   const cur = meta(html, 'product:price:currency');
   if (price) price = price + (cur ? ' ' + cur : ''); else price = ld.price ? String(ld.price) : '';
-  if (!price) { const m = html.match(/"(?:formattedActivityPrice|formattedPrice|minActivityAmount|minAmount)"\s*:\s*"?([^",}]{1,30})/); if (m) price = decode(m[1]).trim(); }
+  if (!price) { const m = html.match(/"(?:formattedActivityPrice|formattedPrice|formatedActivityPrice|formatedPrice|minActivityAmount|minAmount)"\s*:\s*"?([^",}]{1,30})/); if (m) price = decode(m[1]).trim(); }
   return { title, image, price };
 }
 function nextUrl(html, base) {
@@ -95,12 +96,17 @@ module.exports = async (req, res) => {
       try { const r2 = await get(raw, UA[k]); if (r2.p.title || r2.p.image) r = r2; else r.trail.push(k + ': ' + r2.trail.join(' > ') + ' len=' + r2.html.length); } catch (e) { r.trail.push(k + ': ' + e.message); }
     }
     const id = (r.url.match(/\/item\/(\d{6,})/) || [])[1];
-    if (id && !r.p.image) { try { const r3 = await get('https://ko.aliexpress.com/item/' + id + '.html', UA.pc); if (r3.p.title || r3.p.image) r = r3; } catch (e) {} }
-    const dbg = debug ? { trail: r.trail, status: r.status, final: r.url, len: r.html.length, head: r.html.slice(0, 400) } : undefined;
+    if (id && !r.p.image) {
+      for (const [h, k] of [['ko.aliexpress.com', 'pc'], ['m.aliexpress.com', 'mo'], ['www.aliexpress.com', 'fb']]) {
+        try { const r3 = await get('https://' + h + '/item/' + id + '.html', UA[k]); if (r3.p.title || r3.p.image) { r = r3; break; } r.trail.push(h + ': ' + r3.trail.join(' > ') + ' len=' + r3.html.length); } catch (e) { r.trail.push(h + ': ' + e.message); }
+      }
+    }
+    const flags = {}; for (const k of ['og:image', 'alicdn', 'imagePathList', 'runParams', 'punish', 'captcha', 'x5sec', 'baxia', 'robot', 'ld+json']) flags[k] = r.html.includes(k);
+    const dbg = debug ? { trail: r.trail, status: r.status, final: r.url.slice(0, 90), len: r.html.length, flags, head: r.html.replace(/\s+/g, ' ').slice(0, 300) } : undefined;
     if (!r.p.title && !r.p.image) return res.status(200).json({ ok: false, url: r.url, reason: r.status >= 400 ? '알리익스프레스가 자동 읽기를 막았어요.' : '이 링크에서 상품 정보를 찾지 못했어요.', dbg });
     res.status(200).json({ ok: true, url: r.url, ...r.p, dbg });
   } catch (e) {
-    res.status(200).json({ ok: false, reason: e.message === 'host' ? '알리익스프레스 링크만 읽을 수 있어요.' : '링크를 읽지 못했어요.' });
+    res.status(200).json({ ok: false, reason: e.message === 'host' ? '알리익스프레스 링크만 읽을 수 있어요.' : '링크를 읽지 못했어요.', err: debug ? String(e && (e.cause && e.cause.code || e.message)) + ' | url=' + raw.slice(0, 80) : undefined });
   }
 };
 module.exports.parse = parse;
