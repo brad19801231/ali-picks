@@ -9,7 +9,11 @@ window.SITE = {
     { id: 'kitchen', name: '주방·생활', note: '커피, 욕실, 수납' },
     { id: 'decor', name: '인테리어·조명', note: '벽 장식, 조명, 인조 식물' },
     { id: 'fashion', name: '패션·액세서리', note: '선글라스, 스마트워치, 의류' },
-    { id: 'car', name: '자동차·야외', note: '블랙박스, 거치대, 낚시' }
+    { id: 'car', name: '자동차·야외', note: '블랙박스, 거치대, 차량용품' },
+    { id: 'bike', name: '자전거·라이딩', note: '거치대, 후미등, 라이딩 용품' },
+    { id: 'camp', name: '캠핑', note: '테이블, 체어, 랜턴' },
+    { id: 'fish', name: '낚시', note: '낚싯대, 태클박스, 루어, 라인' },
+    { id: 'audio', name: '오디오', note: 'DAC, 케이블, 방진 용품' }
   ],
   sources: [
     { id: 's1', name: '스마트가이드 알리 추천템 BEST 10', date: '2026-07-15', url: 'https://www.smart-guide.co.kr/items/aliexpress-best-gadgets-top-10-2026/' },

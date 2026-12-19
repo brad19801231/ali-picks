@@ -141,7 +141,7 @@ function draw(){
     el('h2',{textContent:'이 페이지를 볼 때 알아 두세요'}),
     el('ul',{className:'mute',style:'margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px'},
       el('li',{textContent:'가격, 판매량, 후기 수는 아래 출처 페이지에 표시된 값이고 직접 확인한 값이 아니에요. 환율과 할인에 따라 계속 바뀌어요.'}),
-      el('li',{textContent:'출처 중에는 제휴 링크가 포함된 블로그가 있어요. 이 페이지의 버튼은 제휴 링크가 아니라 알리익스프레스 검색 결과로 연결돼요.'}),
+      el('li',{textContent:'출처 중에는 제휴 링크가 포함된 블로그가 있어요. 처음 정리한 상품의 버튼은 알리익스프레스 검색 결과로 연결되고, 직접 올린 상품 카드의 링크에는 제휴 링크가 포함될 수 있어요.'}),
       el('li',{textContent:'같은 이름의 상품이 여러 판매자에게 있어요. 구매 전에 최근 후기, 평점, 배송 조건을 꼭 확인하세요.'})),
     el('h3',{textContent:'출처'}),
     el('ol',{className:'src'},...S.sources.map(s=>el('li',{},el('a',{href:s.url,target:'_blank',rel:'noopener noreferrer',textContent:s.name}),el('span',{className:'mute',textContent:' · '+s.date}))))));
