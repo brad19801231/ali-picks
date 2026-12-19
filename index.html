@@ -108,6 +108,7 @@ function pickCard(p){
   return el('div',{className:'item mine',style:'--cc:'+color(p.cat)},
     p.image?el('img',{className:'pic',src:safe(p.image),alt:p.title,loading:'lazy',referrerPolicy:'no-referrer'}):el('div',{className:'thumb',textContent:cat.name}),
     el('div',{className:'body'},
+      el('div',{},el('span',{className:'tag',textContent:cat.name})),
       el('b',{textContent:p.title}),
       p.price?el('p',{className:'price',textContent:p.price}):null,
       p.note?el('p',{className:'mute',textContent:p.note}):null,
@@ -129,6 +130,8 @@ function draw(){
   if(q){
     const rows=[...picks.filter(p=>(p.title+(p.note||'')+S.cats[catIdx(p.cat)].name).toLowerCase().includes(q)),...S.items.filter(i=>(i.n+i.kw+S.cats[catIdx(i.cat)].name).toLowerCase().includes(q)).sort(bySold)];
     out.push(el('h2',{textContent:'검색 결과 '+rows.length+'건'}),grid(rows));
+  }else if(view==='home'&&SB_ON){
+    out.push(picks.length?el('h2',{textContent:'전체 상품 '+picks.length+'개'}):el('div',{className:'box'},el('p',{textContent:'아직 올린 상품이 없어요.'+(editor?' 위의 [상품 추가]로 첫 상품을 올려 보세요.':'')})),picks.length?grid(picks):null);
   }else if(view==='home'){
     out.push(el('div',{},el('h1',{textContent:'알리익스프레스 분야별 인기템'}),el('p',{className:'mute',textContent:'여러 소개 글과 알리 페이지에 나온 인기 상품을 분야별로 모았어요. 공식 순위가 아니에요.'})),
       (SB_ON&&!picks.length)?el('div',{className:'box'},el('p',{textContent:'아직 올린 상품이 없어요.'+(editor?' 오른쪽 위 [상품 추가]로 첫 상품을 올려 보세요.':'')})):null,
@@ -141,9 +144,10 @@ function draw(){
       grid([...S.items].sort(bySold).slice(0,8)));
   }else{
     const c=S.cats[catIdx(view)];
-    out.push(el('div',{},el('h1',{textContent:c.name}),el('p',{className:'mute',textContent:c.note})),grid([...picks.filter(p=>p.cat===view),...S.items.filter(i=>i.cat===view).sort(bySold)]));
+    out.push(el('div',{},el('h2',{textContent:c.name+' '+picks.filter(p=>p.cat===view).length+'개'}),c.note?el('p',{className:'mute',textContent:c.note}):null),grid([...picks.filter(p=>p.cat===view),...S.items.filter(i=>i.cat===view).sort(bySold)]));
   }
-  out.push(el('div',{className:'box stack',style:'display:flex;flex-direction:column;gap:10px'},
+  if(SB_ON)out.push(el('p',{className:'mute',textContent:'가격과 사진은 올린 시점의 참고용이고 환율과 할인에 따라 바뀌어요. 링크에는 제휴 링크가 포함될 수 있어요. 구매 전에 최근 후기, 평점, 배송 조건을 꼭 확인하세요.'}));
+  else out.push(el('div',{className:'box stack',style:'display:flex;flex-direction:column;gap:10px'},
     el('h2',{textContent:'이 페이지를 볼 때 알아 두세요'}),
     el('ul',{className:'mute',style:'margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px'},
       el('li',{textContent:'가격, 판매량, 후기 수는 아래 출처 페이지에 표시된 값이고 직접 확인한 값이 아니에요. 환율과 할인에 따라 계속 바뀌어요.'}),
@@ -151,7 +155,7 @@ function draw(){
       el('li',{textContent:'같은 이름의 상품이 여러 판매자에게 있어요. 구매 전에 최근 후기, 평점, 배송 조건을 꼭 확인하세요.'})),
     el('h3',{textContent:'출처'}),
     el('ol',{className:'src'},...S.sources.map(s=>el('li',{},el('a',{href:s.url,target:'_blank',rel:'noopener noreferrer',textContent:s.name}),el('span',{className:'mute',textContent:' · '+s.date}))))));
-  $('main').replaceChildren(...out);
+  $('main').replaceChildren(...out.filter(Boolean));
 }
 $('q').oninput=draw;
 $('share').onclick=()=>{
@@ -233,6 +237,21 @@ function openForm(p){
     el('div',{className:'row full'},el('button',{className:'primary',type:'submit',textContent:'저장'}),el('button',{type:'button',textContent:'닫기',onclick:()=>setPanel(null)}))));
   f.url.focus();
 }
+async function fillAll(){
+  const todo=picks.filter(p=>!p.image||!p.price);
+  if(!todo.length){say('채울 상품이 없어요.');return}
+  let ok=0;$('fill').disabled=true;
+  for(let k=0;k<todo.length;k++){
+    const p=todo[k];say('읽는 중 '+(k+1)+'/'+todo.length+' …');
+    try{
+      const r=await (await fetch('/api/preview?url='+encodeURIComponent(p.url))).json();
+      const v={};if(r.ok){if(!p.image&&r.image)v.image=r.image;if(!p.price&&r.price)v.price=r.price}
+      if(Object.keys(v).length){const {error}=await sb.from('picks').update(v).eq('id',p.id);if(!error)ok++}
+    }catch(e){}
+  }
+  $('fill').disabled=false;await loadPicks();
+  say(todo.length+'개 중 '+ok+'개를 채웠어요. 나머지는 카드의 [수정]에서 직접 넣어 주세요.');
+}
 async function delPick(p){
   if(!delPick.arm||delPick.arm!==p.id){delPick.arm=p.id;say('한 번 더 누르면 삭제돼요: '+p.title.slice(0,20));setTimeout(()=>{if(delPick.arm===p.id)delPick.arm=null},4000);return}
   delPick.arm=null;
@@ -249,9 +268,11 @@ if(CFG.url&&CFG.key&&window.supabase){
     if(editor){setPanel(null)}
     draw();
   });
+  const fill=el('button',{id:'fill',textContent:'사진·가격 채우기',hidden:true,onclick:()=>fillAll()});
+  $('admin').after(fill);
   const out=el('button',{id:'out',textContent:'로그아웃',hidden:true,onclick:()=>sb.auth.signOut()});
   $('admin').after(out);
-  sb.auth.onAuthStateChange((ev,sess)=>{out.hidden=!sess});
+  sb.auth.onAuthStateChange((ev,sess)=>{out.hidden=!sess;fill.hidden=!sess});
   loadPicks();
 }
 draw();

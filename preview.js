@@ -1,5 +1,5 @@
 // Vercel 서버 함수: 알리익스프레스 링크의 제목/이미지/가격을 읽어 옵니다.
-const OK = h => /(^|\.)aliexpress\.(com|us)$/.test(h) || h === 'ali.ski';
+const OK = h => /(^|\.)aliexpress\.(com|us)$/.test(h) || h === 'ali.ski' || h === 'm.site.naver.com' || h === 'naver.me';
 const UA = {
   pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
   mo: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1'
