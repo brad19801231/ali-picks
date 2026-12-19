@@ -2,6 +2,8 @@
 const OK = h => /(^|\.)aliexpress\.(com|us)$/.test(h) || h === 'ali.ski' || h === 'm.site.naver.com' || h === 'naver.me';
 const UA = {
   pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+  fb: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+  tw: 'Twitterbot/1.0',
   mo: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1'
 };
 const decode = s => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -88,7 +90,10 @@ module.exports = async (req, res) => {
   try {
     new URL(raw);
     let r = await get(raw, UA.pc);
-    if (!r.p.title && !r.p.image) { try { const r2 = await get(raw, UA.mo); if (r2.p.title || r2.p.image) r = r2; else r.trail.push('mobile: ' + r2.trail.join(' > ')); } catch (e) {} }
+    for (const k of ['mo', 'fb', 'tw']) {
+      if (r.p.title || r.p.image) break;
+      try { const r2 = await get(raw, UA[k]); if (r2.p.title || r2.p.image) r = r2; else r.trail.push(k + ': ' + r2.trail.join(' > ') + ' len=' + r2.html.length); } catch (e) { r.trail.push(k + ': ' + e.message); }
+    }
     const id = (r.url.match(/\/item\/(\d{6,})/) || [])[1];
     if (id && !r.p.image) { try { const r3 = await get('https://ko.aliexpress.com/item/' + id + '.html', UA.pc); if (r3.p.title || r3.p.image) r = r3; } catch (e) {} }
     const dbg = debug ? { trail: r.trail, status: r.status, final: r.url, len: r.html.length, head: r.html.slice(0, 400) } : undefined;

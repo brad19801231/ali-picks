@@ -110,7 +110,7 @@ function pickCard(p){
     el('div',{className:'body'},
       el('div',{},el('span',{className:'tag',textContent:cat.name})),
       el('b',{textContent:p.title}),
-      p.price?el('p',{className:'price',textContent:p.price}):null,
+      p.price?el('p',{className:'price',textContent:p.price}):el('p',{className:'mute',textContent:'가격은 알리에서 확인하세요'}),
       p.note?el('p',{className:'mute',textContent:p.note}):null,
       el('div',{className:'go row'},
         el('a',{className:'btn',href:safe(p.url),target:'_blank',rel:'noopener noreferrer',textContent:'알리에서 보기'}),
@@ -231,7 +231,7 @@ function openForm(p){
     inp('title','제목',{value:p.title||'',maxLength:200,required:true},true),
     el('label',{htmlFor:'f-cat'},'분야 (직접 쓰거나 고르세요)',sel,dl),
     inp('price','가격 (선택)',{value:p.price||'',maxLength:40,placeholder:'예: 12,900원'}),
-    inp('image','이미지 주소 (자동으로 채워져요)',{type:'url',value:p.image||'',onchange:showImg},true),
+    inp('image','이미지 주소 (자동으로 안 채워지면: 알리 상품 사진을 우클릭 → 이미지 주소 복사 → 붙여넣기)',{type:'url',value:p.image||'',onchange:showImg},true),
     inp('note','한줄 메모 (선택)',{value:p.note||'',maxLength:300},true),
     err,
     el('div',{className:'row full'},el('button',{className:'primary',type:'submit',textContent:'저장'}),el('button',{type:'button',textContent:'닫기',onclick:()=>setPanel(null)}))));
