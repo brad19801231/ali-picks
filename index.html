@@ -63,7 +63,7 @@ img.pic{width:100%;aspect-ratio:1;object-fit:cover;background:var(--soft);displa
 <body>
 <header><div class="wrap row between">
   <div class="logo">알리 <span>인기템</span> 모음</div>
-  <div class="row"><input id="q" type="search" placeholder="상품 검색" aria-label="상품 검색"><button id="share">링크 복사</button><button id="admin" hidden>관리</button><button id="helper" hidden>도우미</button></div>
+  <div class="row"><input id="q" type="search" placeholder="상품 검색" aria-label="상품 검색"><button id="share">링크 복사</button><button id="admin" hidden>관리</button><button id="helper" hidden>도우미</button><button id="stats" hidden>통계</button></div>
 </div></header>
 <nav aria-label="분야"><div class="wrap row" id="nav"></div></nav>
 <div id="panel" class="wrap" hidden></div>
@@ -112,8 +112,9 @@ function pickCard(p){
       el('b',{textContent:p.title}),
       p.price?el('p',{className:'price',textContent:p.price}):el('p',{className:'mute',textContent:'가격은 알리에서 확인하세요'}),
       p.note?el('p',{className:'mute',textContent:p.note}):null,
+      editor?el('p',{className:'mute',textContent:'클릭 '+(p.clicks||0)+'회'}):null,
       el('div',{className:'go row'},
-        el('a',{className:'btn',href:safe(p.url),target:'_blank',rel:'noopener noreferrer',textContent:'알리에서 보기'}),
+        el('a',{className:'btn',href:safe(p.url),target:'_blank',rel:'noopener noreferrer',textContent:'알리에서 보기',onclick:()=>{if(sb&&!editor)sb.rpc('count_click',{pick:p.id}).then(()=>{},()=>{})}}),
         editor?el('button',{className:'small',textContent:'수정',onclick:()=>openForm(p)}):null,
         editor&&(!p.image||!p.price)?el('button',{className:'small',textContent:'사진·가격',title:'알리 페이지를 열고 도우미로 정보를 가져와요',onclick:()=>{try{localStorage.setItem('ali_target',p.id)}catch(e){}window.open(safe(p.url),'_blank')}}):null,
         editor?el('button',{className:'small',textContent:'삭제',onclick:()=>delPick(p)}):null)));
@@ -272,6 +273,29 @@ function helperPanel(){
     el('label',{className:'mute'},'북마크 주소 (복사해서 쓰세요)',ta),
     el('div',{className:'row'},el('button',{textContent:'주소 복사',onclick:()=>{ta.select();(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>say('복사했어요.'),()=>{try{document.execCommand('copy');say('복사했어요.')}catch(e){}})}}),el('button',{textContent:'닫기',onclick:()=>setPanel(null)}))));
 }
+function countVisit(){
+  const day=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  try{if(localStorage.getItem('ali_v')===day)return;localStorage.setItem('ali_v',day)}catch(e){return}
+  sb.rpc('count_visit').then(()=>{},()=>{});
+}
+async function statsPanel(){
+  const {data,error}=await sb.from('visits').select('*').order('day',{ascending:false}).limit(30);
+  if(error){say('통계를 불러오지 못했어요: '+error.message);return}
+  const rows=data||[],sum=n=>rows.slice(0,n).reduce((a,r)=>a+r.n,0);
+  const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  const t=rows.find(r=>r.day===today),max=Math.max(1,...rows.map(r=>r.n));
+  const top=[...picks].sort((a,b)=>(b.clicks||0)-(a.clicks||0)).slice(0,10);
+  const total=picks.reduce((a,p)=>a+(p.clicks||0),0);
+  setPanel(el('div',{className:'box',style:'margin-top:16px;display:flex;flex-direction:column;gap:10px'},
+    el('h2',{textContent:'방문·클릭 통계'}),
+    el('p',{className:'mute',textContent:'하루에 브라우저 하나를 1회 방문으로 세요. 관리자로 로그인한 내 방문과 클릭은 세지 않아요.'}),
+    el('div',{className:'g3'},...[['오늘 방문',(t?t.n:0)+'회'],['최근 7일',sum(7)+'회'],['최근 30일',sum(30)+'회']].map(s=>el('div',{className:'box'},el('p',{className:'mute',textContent:s[0]}),el('p',{className:'num',textContent:s[1]})))),
+    el('h3',{textContent:'날짜별 방문'}),
+    el('div',{style:'display:flex;flex-direction:column;gap:3px'},...(rows.length?rows.slice(0,14).map(r=>el('div',{style:'display:grid;grid-template-columns:90px 1fr 40px;gap:8px;align-items:center;font-size:12.5px'},el('span',{className:'mute',textContent:r.day}),el('span',{style:'height:10px;border-radius:5px;background:var(--acc);width:'+Math.max(2,r.n/max*100)+'%'}),el('span',{textContent:String(r.n)}))):[el('p',{className:'mute',textContent:'아직 방문 기록이 없어요.'})])),
+    el('h3',{textContent:'클릭이 많은 상품 (전체 '+total+'회)'}),
+    el('ol',{style:'margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px'},...(top.length?top.map(p=>el('li',{textContent:(p.clicks||0)+'회 · '+p.title})):[el('li',{className:'mute',textContent:'아직 상품이 없어요.'})])),
+    el('div',{className:'row'},el('button',{textContent:'닫기',onclick:()=>setPanel(null)}))));
+}
 async function fillAll(){
   const todo=picks.filter(p=>!p.image||!p.price);
   if(!todo.length){say('채울 상품이 없어요.');return}
@@ -306,9 +330,11 @@ if(CFG.url&&CFG.key&&window.supabase){
   const fill=el('button',{id:'fill',textContent:'사진·가격 채우기',hidden:true,onclick:()=>fillAll()});
   $('admin').after(fill);
   const hb=$('helper');$('fill').after(hb);hb.onclick=helperPanel;
+  const sbn=$('stats');hb.after(sbn);sbn.onclick=statsPanel;
   const out=el('button',{id:'out',textContent:'로그아웃',hidden:true,onclick:()=>sb.auth.signOut()});
   $('admin').after(out);
-  sb.auth.onAuthStateChange((ev,sess)=>{out.hidden=!sess;fill.hidden=!sess;hb.hidden=!sess;
+  sb.auth.onAuthStateChange((ev,sess)=>{out.hidden=!sess;fill.hidden=!sess;hb.hidden=!sess;sbn.hidden=!sess;
+    if(!sess&&!PENDING)countVisit();
     if(PENDING){if(sess)applyFill();else{setPanel(loginForm());say('로그인하면 가져온 정보가 저장돼요.')}}});
   loadPicks();
 }
